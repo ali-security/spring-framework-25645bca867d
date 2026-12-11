@@ -147,6 +147,32 @@ class VersionResourceResolverTests {
 	}
 
 	@Test
+	void resolveResourceRemovesOnlyLastVersionOccurrence() {
+		String versionFile = ".-abc./.-abc./secret-abc.css";
+
+		this.resolver.setStrategyMap(Collections.singletonMap("/**", new ContentVersionStrategy()));
+		Resource actual = this.resolver.resolveResourceInternal(null, versionFile, this.locations, this.chain);
+		assertThat(actual).isNull();
+		verify(this.chain, never()).resolveResource(null, "../../secret.css", this.locations);
+		verify(this.chain, times(1)).resolveResource(null, ".-abc./.-abc./secret.css", this.locations);
+	}
+
+	@Test
+	void resolveResourceInvalidPathAfterVersionRemoved() {
+		String versionFile = "bar-version.css";
+		String version = "version";
+		String invalidPath = "../../secret.css";
+		given(this.versionStrategy.extractVersion(versionFile)).willReturn(version);
+		given(this.versionStrategy.removeVersion(versionFile, version)).willReturn(invalidPath);
+
+		this.resolver.setStrategyMap(Collections.singletonMap("/**", this.versionStrategy));
+		Resource actual = this.resolver.resolveResourceInternal(null, versionFile, this.locations, this.chain);
+		assertThat(actual).isNull();
+		verify(this.versionStrategy, times(1)).removeVersion(versionFile, version);
+		verify(this.chain, never()).resolveResource(null, invalidPath, this.locations);
+	}
+
+	@Test
 	void getStrategyForPath() {
 		Map<String, VersionStrategy> strategies = new HashMap<>();
 		VersionStrategy jsStrategy = mock();
